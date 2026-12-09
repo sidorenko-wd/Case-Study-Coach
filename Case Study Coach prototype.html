@@ -1,0 +1,746 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Case Study Coach prototype</title>
+<meta name="claude:search" content="A high-fidelity working prototype of Case Study Coach, a web app where an AI coach interviews a junior designer one question at a time while a live case-study preview builds beside the answers. It starts from pasted notes, a Figma link or from scratch, shows a completeness meter and open gaps, flags claims that need evidence, and ends with a hiring-manager style review and an editable case study to copy. Clean white interface with indigo buttons and coral assumption tags.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Manrope:wght@700;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE: calm, honest coach; a working product.
+   IDEA: an interview card beside a case study that fills in as Sam answers (Interview first wireframe).
+   PICTURE: the live preview itself, with a source label and status tag on every section.
+   COLOUR and TYPE: Case Study Coach design system tokens only, plus two AA fixes (border/input, text/placeholder).
+   LAYOUT: header with steps, interview column + sticky preview column; desktop first, stacks under 900px. */
+:root{color-scheme:light dark;
+--bg:light-dark(#ffffff,#12131a);--bg-subtle:light-dark(#f7f7f8,#1b1c23);--bg-muted:light-dark(#eeeff1,#23252d);
+--surface:light-dark(#ffffff,#1e1f27);--primary:light-dark(#2b3bd6,#8d99ff);--primary-hover:light-dark(#2734b5,#a1abfd);
+--primary-subtle:light-dark(#eeeffc,#23263a);--primary-muted:light-dark(#dde0f8,#303351);
+--text:light-dark(#14161f,#f2f3f7);--text-2:light-dark(#5a5f73,#a3a7b7);--text-dis:light-dark(#b5b7c0,#535661);
+--placeholder:light-dark(#6b6f80,#8e92a2);
+--on-primary:light-dark(#ffffff,#12131a);--link:light-dark(#2b3bd6,#8d99ff);
+--border-subtle:light-dark(#e8e9eb,#292b33);--border:light-dark(#d1d2d8,#3e3f49);--border-input:light-dark(#80869a,#707482);--focus:light-dark(#2b3bd6,#8d99ff);
+--coral:#ff6b4a;
+--s1:4px;--s2:8px;--s3:12px;--s4:16px;--s5:24px;--s6:32px;--s7:48px;--s8:64px;
+--r-sm:6px;--r-md:10px;--r-lg:16px;--r-full:999px;
+--shadow-sm:0 1px 2px #14161f0f,0 2px 6px #14161f0f;
+--head:'Manrope',system-ui,sans-serif;--ui:'Inter',system-ui,sans-serif}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg-subtle);color:var(--text);font:400 16px/1.5 var(--ui);overflow-x:clip}
+h1,h2,h3,h4,p{margin:0}
+.h1{font:800 clamp(28px,4vw,36px)/1.2 var(--head);text-wrap:balance}
+.h2{font:700 28px/1.25 var(--head)}
+.h3{font:700 22px/1.3 var(--head)}
+.h4{font:700 18px/1.4 var(--head)}
+.small{font:400 14px/1.5 var(--ui)}
+.muted{color:var(--text-2)}
+.label{font:600 14px/1.4 var(--ui)}
+.label-s{font:500 12px/1.4 var(--ui)}
+.over{font:600 12px/1.4 var(--ui);letter-spacing:.06em;text-transform:uppercase;color:var(--text-2)}
+.ic{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.ic14{width:14px;height:14px}
+.skip-link{position:absolute;left:-999px;top:8px;z-index:20}.skip-link:focus{left:8px}
+.top{background:var(--bg);border-bottom:1px solid var(--border-subtle);position:sticky;top:0;z-index:5}
+.top-in{max-width:1376px;margin:auto;padding:var(--s3) var(--s6);display:flex;align-items:center;gap:var(--s5);flex-wrap:wrap}
+.brand{font:800 20px/1.2 var(--head);cursor:pointer;background:none;border:0;color:var(--text);padding:0;min-height:44px}
+.crumb{margin-left:auto;color:var(--text-2)}
+.steps{display:flex;gap:var(--s5);flex-wrap:wrap;margin:0;padding:0;list-style:none}
+.step{display:flex;align-items:center;gap:var(--s2);font:600 14px/1.4 var(--ui);white-space:nowrap}
+.step i{width:28px;height:28px;border-radius:var(--r-full);display:grid;place-items:center;font-style:normal;flex:none}
+.step.done i{background:var(--primary);color:var(--on-primary)}
+.step.cur i{background:var(--primary-subtle);border:2px solid var(--primary);color:var(--link)}
+.step.up i{background:var(--bg);border:1px solid var(--border-input);color:var(--text-2)}.step.up{color:var(--text-2)}
+.wrap{max-width:1376px;margin:auto;padding:var(--s6) var(--s6) 120px}
+.wrap:focus{outline:none}
+.btn{font:600 14px/1.4 var(--ui);border-radius:var(--r-md);padding:var(--s3) var(--s5);min-height:44px;border:1px solid transparent;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:var(--s2);white-space:nowrap;background:none;color:inherit;text-decoration:none}
+.btn.sm{padding:var(--s2) var(--s4);min-height:36px}
+.btn-p{background:var(--primary);color:var(--on-primary)}.btn-p:hover{background:var(--primary-hover)}
+.btn-s{background:var(--bg);border-color:var(--border-input);color:var(--text)}.btn-s:hover{background:var(--bg-muted)}
+.btn-g{color:var(--link)}.btn-g:hover{background:var(--primary-subtle)}
+.btn:disabled{background:var(--bg-muted);color:var(--text-dis);border-color:transparent;cursor:not-allowed}
+.btn-g:disabled{background:none}
+.btn[aria-pressed=true]{background:var(--primary-subtle);color:var(--link);border-color:var(--primary)}
+:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+.tag{display:inline-flex;align-items:center;gap:6px;padding:var(--s1) var(--s3);border-radius:var(--r-full);font:500 12px/1.4 var(--ui);white-space:nowrap}
+.tag-n{background:var(--bg-muted);color:var(--text-2)}.tag-p{background:var(--primary-subtle);color:var(--link)}
+.tag-c{background:var(--bg);border:1px solid var(--coral);color:var(--text);padding:3px 11px}
+.dot{width:8px;height:8px;border-radius:50%;background:var(--coral);flex:none}
+.card{background:var(--surface);border:1px solid var(--border-subtle);border-radius:var(--r-lg);padding:var(--s5);box-shadow:var(--shadow-sm)}
+.field{display:grid;gap:var(--s2)}
+.input,.area{font:400 16px/1.5 var(--ui);color:var(--text);background:var(--bg);border:1px solid var(--border-input);border-radius:var(--r-md);padding:var(--s3) var(--s4);width:100%}
+.input:focus,.area:focus{outline:none;border:2px solid var(--focus);padding:11px 15px}
+.input::placeholder,.area::placeholder{color:var(--placeholder);opacity:1}
+.area{min-height:132px;resize:vertical}
+.tip{display:flex;gap:var(--s3);padding:var(--s4);border-radius:var(--r-md);background:var(--primary-subtle);font-size:14px;align-items:flex-start}
+.tip .ic{color:var(--link)}
+.tip.check{background:var(--bg-subtle);border-left:3px solid var(--coral)}.tip.check .ic{color:var(--text-2)}
+.tip b{display:block;font:600 14px/1.4 var(--ui);margin-bottom:var(--s1)}
+.tip p{color:var(--text-2)}
+.tip .end{margin-left:auto}
+.row{display:flex;gap:var(--s2);flex-wrap:wrap;align-items:center}
+.stack{display:grid;gap:var(--s4)}
+.divider{height:1px;background:var(--border-subtle);border:0;margin:0}
+.phead{display:flex;gap:var(--s5);justify-content:space-between;align-items:flex-end;flex-wrap:wrap;margin-bottom:var(--s5)}
+.grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,460px);gap:var(--s5);align-items:start}
+.sticky{position:sticky;top:84px;max-height:calc(100vh - 100px);overflow:auto;border-radius:var(--r-lg)}
+.meter{height:8px;border-radius:var(--r-full);background:var(--bg-muted);overflow:hidden}
+.meter i{display:block;height:100%;background:var(--primary);border-radius:var(--r-full);transition:width .4s ease}
+.pct{font:800 36px/1.2 var(--head)}
+.sec{display:grid;gap:var(--s2);padding:var(--s4) 0;border-top:1px solid var(--border-subtle)}
+.sec-h{display:flex;justify-content:space-between;align-items:center;gap:var(--s2);flex-wrap:wrap}
+.sec p.body{font-size:14px;color:var(--text-2)}
+.sec p.body.filled{color:var(--text)}
+.src{font:500 12px/1.4 var(--ui);color:var(--text-2)}
+.sec.flash{animation:fl 1.2s ease}
+@keyframes fl{0%{background:var(--primary-subtle)}100%{background:transparent}}
+.qlist{display:grid;gap:2px;padding:0;margin:0;list-style:none}
+.qgroup{font:600 12px/1.4 var(--ui);letter-spacing:.06em;text-transform:uppercase;color:var(--text-2);padding:var(--s3) var(--s3) var(--s1)}
+.qlist button{width:100%;display:flex;gap:var(--s3);align-items:center;text-align:left;background:none;border:0;border-radius:var(--r-md);padding:var(--s2) var(--s3);min-height:44px;color:var(--text);font:400 14px/1.4 var(--ui);cursor:pointer}
+.qlist button:hover{background:var(--bg-subtle)}.qlist button.on{background:var(--primary-subtle)}
+.qn{width:24px;height:24px;border-radius:50%;display:grid;place-items:center;font:600 12px/1 var(--ui);border:1px solid var(--border-input);color:var(--text-2);flex:none}
+.qn.ok{background:var(--primary);border-color:var(--primary);color:var(--on-primary)}
+.qlist .st{margin-left:auto}
+.own{display:grid;grid-template-columns:minmax(0,150px) minmax(0,1fr);gap:var(--s2) var(--s4);align-items:center}
+.seg{display:flex;flex-wrap:wrap;gap:var(--s1)}
+.seg .btn{min-height:36px;padding:6px var(--s3);font-weight:500}
+.vs{display:grid;grid-template-columns:1fr 1fr;gap:var(--s3)}
+.vs>div{border:1px solid var(--border-subtle);border-radius:var(--r-md);padding:var(--s4);background:var(--bg)}
+.gaps{list-style:none;margin:0;padding:0;display:grid;gap:var(--s1)}
+.gaps button{all:unset;cursor:pointer;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.3fr);gap:var(--s3);align-items:start;width:100%;padding:6px var(--s2);border-radius:var(--r-sm);font-size:14px;box-sizing:border-box;min-height:36px}
+.gaps button:hover{background:var(--bg-subtle)}
+.gaps button:focus-visible{outline:2px solid var(--focus)}
+.pcards{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:var(--s5)}
+.pcard{display:grid;gap:var(--s4);align-content:start;cursor:pointer;text-align:left;font:inherit;color:inherit}
+.pcard:hover{border-color:var(--border-input)}
+.itile{width:40px;height:40px;border-radius:var(--r-md);background:var(--primary-subtle);color:var(--link);display:grid;place-items:center}
+.lens{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:var(--s1) var(--s3);padding:var(--s3) 0;border-top:1px solid var(--border-subtle)}
+.lens p{grid-column:1/-1;font-size:14px;color:var(--text-2)}
+.note-line{display:grid;grid-template-columns:56px 1fr;gap:var(--s2);font-size:14px;padding:var(--s1) var(--s2);border-radius:var(--r-sm);border-left:3px solid transparent}
+.note-line span{color:var(--text-2);font:500 12px/1.75 var(--ui);white-space:nowrap}
+.note-line.hl{background:var(--primary-subtle);border-left-color:var(--primary)}
+.notes-box{max-height:360px;overflow:auto;display:grid;gap:2px;padding-right:var(--s1)}
+.srcs{list-style:none;margin:0;padding:0;display:grid;gap:var(--s2)}
+.srcs li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:var(--s1) var(--s3);align-items:start;padding:var(--s2) var(--s3);background:var(--bg-subtle);border-radius:var(--r-sm);font-size:14px}
+.srcs .ln{grid-column:1;color:var(--text-2);font:500 12px/1.4 var(--ui)}
+.srcs .btn{grid-column:2;grid-row:1/3;align-self:center}
+.claim{display:grid;gap:var(--s2);padding:var(--s4) 0;border-top:1px solid var(--border-subtle)}
+.claim blockquote{margin:0;font-size:14px}
+.busy{display:flex;gap:var(--s3);align-items:center;padding:var(--s3) var(--s4);border-radius:var(--r-md);background:var(--primary-subtle);color:var(--link);font:600 14px/1.4 var(--ui)}
+.spin{width:16px;height:16px;border-radius:50%;border:2px solid var(--primary-muted);border-top-color:var(--primary);animation:sp .8s linear infinite;flex:none}
+@keyframes sp{to{transform:rotate(360deg)}}
+.coach{display:inline-flex;gap:6px;align-items:center;font:500 12px/1.4 var(--ui);color:var(--text-2)}
+.coach i{width:8px;height:8px;border-radius:50%;background:var(--primary)}.coach.off i{background:var(--text-2)}
+.scen{position:fixed;left:16px;bottom:16px;z-index:9}
+.scen .card{position:absolute;bottom:52px;left:0;width:min(340px,calc(100vw - 32px));display:grid;gap:var(--s1);padding:var(--s4)}
+.scen .card button{justify-content:flex-start;text-align:left;white-space:normal}
+.final textarea{min-height:96px}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+@media(max-width:900px){.grid{grid-template-columns:minmax(0,1fr)}.sticky{position:static;max-height:none}.wrap,.top-in{padding-inline:var(--s4)}}
+@media(max-width:600px){.vs,.own{grid-template-columns:1fr}.crumb{display:none}.steps{gap:var(--s3)}.step span{display:none}.step.cur span{display:inline}.qlist .st{display:none}.gaps button{grid-template-columns:1fr;gap:0}}
+@media(prefers-reduced-motion:reduce){.meter i{transition:none}.sec.flash{animation:none}.spin{animation:none}}
+</style>
+</head>
+<body>
+<a class="skip-link btn btn-s sm" href="#app">Skip to content</a>
+<header class="top"><div class="top-in" id="top"><button class="brand" data-act="home">Case Study Coach</button></div></header>
+<main class="wrap" id="app" tabindex="-1"><p class="muted">Loading Case Study Coach…</p></main>
+<div class="sr" aria-live="polite" id="live"></div>
+<div class="scen" id="scen"></div>
+<script>
+{
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const svg=(d,c='ic')=>`<svg viewBox="0 0 24 24" class="${c}" aria-hidden="true">${d}</svg>`;
+const I={check:svg('<path d="M5 12.5l4.5 4.5L19 7.5"/>','ic ic14'),check20:svg('<path d="M5 12.5l4.5 4.5L19 7.5"/>'),
+info:svg('<circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.5"/>'),
+bulb:svg('<path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2.1h5c0-.9.4-1.6 1-2.1A6 6 0 0 0 12 3z"/>'),
+notes:svg('<rect x="5" y="3" width="14" height="18" rx="2"/><path d="M9 8h6M9 12h6M9 16h4"/>')};
+const SECS=[['context','Project context'],['decisions','Key decisions'],['tradeoffs','Trade-offs'],['contribution','Your contribution'],['impact','Impact and evidence']];
+const secName=id=>SECS.find(s=>s[0]===id)[1];
+const QS=[
+{id:'q1',sec:'context',q:'What was the project, and who was it for?',help:'One or two sentences. Name the product and the people who use it.',
+ s:[['Specific','Hold pickup in a library app. People place holds on books and collect them at a branch. I worked on the hold confirmation screen.'],['Vague','An app project.']]},
+{id:'q2',sec:'context',q:'What problem were people running into, and how did you find out?',help:'Say who struggled and what tipped you off. Notes, tickets and research all count.',
+ s:[['Specific','When a hold moved to another branch, some people went to the wrong library. Support notes flagged it, and I read through those examples.'],['Vague','Users had a bad experience.']]},
+{id:'q3',sec:'decisions',q:'What was the key decision, and which options were on the table?',help:'Name the choice and at least one option you didn’t take.',
+ s:[['Specific','How to make the current pickup branch obvious. The options were a branch label beside the pickup date, or a map on the confirmation screen.'],['Vague','We improved the confirmation screen.'],['Contradicts notes','I decided on the branch label myself.']]},
+{id:'q4',sec:'tradeoffs',q:'Why did that option win, and what did you give up?',help:'Say what you gained and what you lost by choosing it.',
+ s:[['Specific','The label fit the existing confirmation screen, so it could ship this release. We gave up the map, which might have helped people who don’t know branch names.'],['Vague','It was the better option.']]},
+{id:'q5',sec:'tradeoffs',q:'What constraints shaped the choice?',help:'Time, tech, scope or policy. Name the ones that mattered.',
+ s:[['Specific','Engineering said there could be no new confirmation layout this release, so we had to reuse the existing one.'],['Vague','There were some limits.']]},
+{id:'q6',sec:'contribution',q:'Which parts did you do yourself, and which did the team do?',help:'Mark each stage, then say it in your own words. “We” is fine where the work was shared.',
+ s:[['Specific','I wrote two copy options and mocked up where the label goes. The PM, engineering and I picked the label together. Engineering built it and QA checked the branch-change state.'],['Vague','We all worked on it together.']]},
+{id:'q7',sec:'impact',q:'What changed after release, and how do you know?',help:'No data is fine. Say what you saw, what you heard, or what you would measure.',
+ s:[['Honest, no data','No post-release data was shared with me. In a QA walkthrough the label showed beside the pickup date. Next I would ask support whether wrong-branch visits came up less.'],['Unsupported claim','The label reduced wrong-branch visits a lot.']]},
+{id:'q8',sec:'impact',optional:true,q:'What would you do differently next time?',help:'Optional. One honest lesson beats three generic ones.',
+ s:[['Specific','I would ask for a way to track wrong-branch visits before launch, so I could say whether the change worked.'],['Vague','Communicate better.']]}];
+const REQ=QS.filter(q=>!q.optional);
+const STAGES=[['frame','Frame the problem'],['approach','Pick an approach'],['build','Build and check']];
+const OWN=[['me','I did'],['shared','We shared'],['team','The team did'],['unsure','Not sure']];
+const RICH=`Branch label beside pickup date. Map idea parked. Need to find the screenshot.
+Support notes mentioned people going to the wrong library after a hold moved branches.
+I made two copy options and mocked up branch label placement on the confirmation screen.
+Eng said no new confirmation layout this release. Reuse the existing one.
+Wanted people to spot the current pickup branch before heading out.
+PM and Eng picked the label with me. Eng handled the build; QA checked the branch-change state.
+No post-release data was shared with me. Check whether anyone tracked it.`;
+const THIN=`library app - branch label on hold confirmation
+worked w/ PM + eng`;
+const PRE={
+rich:{q1:['c','The goal was to help people spot their current pickup branch before heading out.',[5]],
+ q2:['c','Support notes mentioned people going to the wrong library after a hold moved branches.',[2]],
+ q3:['p','A branch label beside the pickup date. The map idea was parked.',[1]],
+ q5:['p','Engineering said no new confirmation layout this release, so we reused the existing one.',[4]],
+ q6:['p','I made two copy options and mocked up branch label placement. The PM and engineering picked the label with me. Engineering handled the build; QA checked the branch-change state.',[3,6]],
+ q7:['p','No post-release data was shared with me.',[7]],own:{frame:'',approach:'shared',build:'team'},
+ summary:'Your notes cover the goal, the problem and most of the decision. They don’t say why the label won or what changed after release.'},
+thin:{q1:['p','Library app, branch label on the hold confirmation.',[1]],q6:['p','Worked with the PM and engineering.',[2]],own:{frame:'',approach:'',build:''},
+ summary:'Your notes name the project and who you worked with, but not the problem, the decision or the outcome.'}};
+/* ---------- state ---------- */
+const KEY='csc-proto-v2';
+const blank=()=>({id:Date.now().toString(36),title:'',stage:'start',source:'',quality:'',notes:'',figma:'',ans:{},own:{frame:'',approach:'',build:''},cur:0,pend:null,followed:{},dismissed:{},drafts:{},prose:{},review:null,final:{},updated:0,left:false,banner:'',summary:'',noData:false});
+let S;try{S=JSON.parse(localStorage.getItem(KEY))}catch(e){S=null}
+if(!S||!Array.isArray(S.projects))S={projects:[],active:-1,rules:false};
+let view='home',startTab='paste',figNote='',copied='',scenOpen=false,showNotes=false,hlLine=0,busy='',flashSec='',coachMsg='';
+let DEMO=location.hash==='#demo';
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
+const P=()=>S.projects[S.active];
+const say=t=>{const l=document.getElementById('live');if(l){l.textContent='';setTimeout(()=>{l.textContent=t},30)}};
+/* ---------- Claude ---------- */
+let sample=null,coachState='checking';
+(async()=>{try{if(window.claude&&typeof window.claude.use==='function'){sample=await window.claude.use('sample')}}catch(e){sample=null}coachState=sample?'on':'off';render()})();
+const coach=()=>!!sample&&!S.rules;
+async function ask(prompt,tier){
+ try{return await sample.json(prompt,{modelTier:tier||'default'})}
+ catch(e){if(e&&e.code==='not_granted'){sample=null;coachState='off'}coachMsg=e&&e.code==='rate_limited'?'Claude is busy right now, so the built-in check answered instead.':'Claude didn’t respond, so the built-in check answered instead.';throw e}
+}
+const RULES=`Rules you must follow: use only facts that appear in Sam's answers or notes. Never add metrics, numbers, outcomes, results, decisions, names or quotes that are not there. If something is unknown, leave it out. Write plainly, in first person as Sam, with "we" wherever Sam said "we".`;
+/* ---------- notes helpers ---------- */
+const LEAD=/^\s*(\d+[.)]?|[-*•])\s+/;
+const noteLines=p=>p.notes.split('\n').map((l,i)=>({n:i+1,t:l.replace(LEAD,'').trim()})).filter(x=>x.t);
+const lineText=(p,n)=>(p.notes.split('\n')[n-1]||'').replace(LEAD,'').trim();
+const snip=(t,max=140)=>t.length>max?t.slice(0,max-1).replace(/\s+\S*$/,'')+'…':t;
+const validLines=(p,arr)=>[...new Set((Array.isArray(arr)?arr:[]).map(Number).filter(n=>Number.isInteger(n)&&n>0&&lineText(p,n)))].slice(0,3).sort((a,b)=>a-b);
+const noteLine=(p,re)=>{const x=noteLines(p).find(l=>re.test(l.t));return x?{t:x.t,n:x.n}:{t:'',n:0}};
+const numbered=p=>noteLines(p).slice(0,300).map(l=>`${l.n}: ${l.t.slice(0,300)}`).join('\n');
+const qMap=()=>QS.map(q=>`${q.id} (${secName(q.sec)}): ${q.q}`).join('\n');
+/* ---------- rule-based fallback ---------- */
+const words=t=>(t.trim().match(/\S+/g)||[]).length;
+const VAGUE=/(improv|better|enhanc|streamlin|optimi|user experience|\bux\b|bad experience|worked on it|together|communicat|some limits)/i;
+const SPECIFIC=/(because|so that|so it|instead|which|when|\d|options? (were|was)|gave up|could)/i;
+const isVague=t=>words(t)<6||(words(t)<16&&VAGUE.test(t)&&!SPECIFIC.test(t));
+function ruleCheck(p,q,t){
+ const roleNotes=/(with me|together|we picked|we chose|team (chose|decided|picked))/i;
+ if(['q3','q4','q6'].includes(q.id)&&/\bI (\w+ )?(chose|decided|picked|made the call)\b/i.test(t)&&roleNotes.test(p.notes)){const x=noteLine(p,roleNotes);return{verdict:'conflict',line:x.n,reason:'Your notes say this was decided together.'}}
+ if(q.id==='q7'&&/(reduc|increas|boost|fewer|went (down|up)|\d+ ?%|improv)/i.test(t)){
+  const nd=/(no (post-release )?data|not tracked|wasn.t measured|no metrics)/i;
+  if(nd.test(p.notes)){const x=noteLine(p,nd);return{verdict:'conflict',line:x.n,reason:'Your notes say there was no outcome data.'}}
+  if(!/(source|according|ticket|survey|dashboard|analytics)/i.test(t))return{verdict:'unsupported',reason:'This is a result, but nothing in your answer or notes says how you know.'};
+ }
+ if(isVague(t))return{verdict:'vague',followUp:q.id==='q6'?'Which parts were yours? For example: “I wrote the copy options; engineering built it.”':'Add what exactly happened, for whom, and why. Name an option you didn’t take, or what tipped you off.'};
+ return{verdict:'ok'};
+}
+const KW={q1:/\b(goals?|brief|aim|objective|for (users|people|members|customers|patients)|who (it|this) (was|is) for)\b/gi,
+ q2:/\b(problem|support|complain\w*|confus\w*|drop(ped)? off|missed|wrong|struggl\w*|pain point\w*|research|interview\w*|tickets?)\b/gi,
+ q3:/\b(chose|choose|picked|options?|decided|decision|parked|versus|vs|alternatives?)\b/gi,
+ q4:/\b(because|so that|trade-?offs?|gave up|instead|won)\b/gi,
+ q5:/\b(constraints?|deadline|said no|reuse\w*|couldn.t|limited|scope|budget|this release)\b/gi,
+ q6:/(\bI (made|did|wrote|ran|led|designed|mocked|built|tested|owned)\b|\bmy role\b|\b(eng|engineering|pm|devs?|developers?|qa)\b)/gi,
+ q7:/(\b(metrics?|results?|tracked|measured|post-release|outcomes?|increased|decreased|reduced)\b|\d+ ?%)/gi,
+ q8:/\b(next time|learned|lesson\w*|differently|would have|retro\w*)\b/gi};
+function ruleRead(p){
+ if(p.notes===RICH||p.notes===THIN){const m=PRE[p.notes===RICH?'rich':'thin'];p.quality=p.notes===RICH?'rich':'thin';p.summary=m.summary;
+  for(const q of QS){const v=m[q.id];if(v)p.ans[q.id]={text:v[1],from:'notes',src:v[2],st:v[0]==='c'?'ok':'pre',covered:v[0]==='c'}}
+  if(!Object.values(p.own).some(Boolean))p.own={...m.own};return}
+ const lines=noteLines(p);const len=lines.map(l=>l.t).join(' ').length;p.quality=(len<140||lines.length<3)?'thin':'rich';
+ const pick={},seen=new Set();
+ for(const l of lines){const key=l.t.toLowerCase().replace(/[^a-z ]/g,'').replace(/\s+/g,' ').trim();if(l.t.length<15||seen.has(key))continue;seen.add(key);
+  let best=null,bs=0;for(const q of QS){const sc=(l.t.match(KW[q.id])||[]).length;if(sc&&sc>=bs){bs=sc;best=q.id}}
+  if(best)(pick[best]=pick[best]||[]).push({...l,sc:bs})}
+ for(const q of QS){const hit=(pick[q.id]||[]).sort((a,b)=>b.sc-a.sc||a.n-b.n).slice(0,3).sort((a,b)=>a.n-b.n);if(!hit.length)continue;
+  const cov=p.quality==='rich'&&['q1','q2'].includes(q.id)&&hit.length>=2;
+  p.ans[q.id]={text:hit.map(h=>/[.!?]$/.test(h.t)?h.t:h.t+'.').join(' '),from:'notes',src:hit.map(h=>h.n),st:cov?'ok':'pre',covered:cov}}
+ p.summary=p.quality==='thin'?'I couldn’t find enough to draft from.':'';
+}
+/* ---------- status ---------- */
+function roleUnclear(p){const a=p.ans.q6;return!!a&&['ok','vague'].includes(a.st)&&Object.values(p.own).some(v=>!v||v==='unsure')}
+function secStatus(p,sec){
+ const st=REQ.filter(q=>q.sec===sec).map(q=>p.ans[q.id]?.st||'none');
+ if(st.every(s=>s==='none'))return'empty';
+ if(st.every(s=>s==='none'||s==='pre'))return'pre';
+ if(QS.filter(q=>q.sec===sec).some(q=>p.ans[q.id]?.st==='flag'))return'assume';
+ if(st.includes('open')||(sec==='contribution'&&roleUnclear(p)))return'open';
+ if(st.every(s=>s==='ok'))return'ready';
+ if(st.every(s=>s==='skip'||s==='none'))return'skipped';
+ return'progress';
+}
+const ST={empty:['n','Not started'],pre:['p','To confirm'],progress:['p','Needs detail'],skipped:['n','Skipped'],ready:['r','Ready'],assume:['a','Assumption'],open:['o','Open question']};
+const GAP={empty:'Not started',pre:'Pre-filled from notes, needs your OK',progress:'Needs more detail',skipped:'Skipped for now',assume:'A claim needs evidence',open:'Your part is unclear'};
+function tag(type,label){
+ if(type==='a'||type==='o')return`<span class="tag tag-c"><i class="dot"></i>${esc(label||(type==='a'?'Assumption':'Open question'))}</span>`;
+ if(type==='r')return`<span class="tag tag-p">${I.check}${esc(label||'Ready')}</span>`;
+ return`<span class="tag ${type==='p'?'tag-p':'tag-n'}">${esc(label)}</span>`;
+}
+const stTag=s=>tag(ST[s][0],ST[s][1]);
+const readyN=p=>SECS.filter(s=>secStatus(p,s[0])==='ready').length;
+const pctOf=p=>Math.round(readyN(p)/SECS.length*100);
+const ansText=(p,id)=>{const a=p.ans[id];return a&&a.text&&!['skip','pre'].includes(a.st)?a.text:''};
+function ownSentence(p){
+ const by=k=>STAGES.filter(s=>p.own[s[0]]===k).map(s=>s[1].toLowerCase());const out=[];
+ const m=by('me'),sh=by('shared'),t=by('team'),u=by('unsure');
+ if(m.length)out.push('I did: '+m.join(', ')+'.');if(sh.length)out.push('We shared: '+sh.join(', ')+'.');
+ if(t.length)out.push('The team did: '+t.join(', ')+'.');if(u.length)out.push('Not clear yet: '+u.join(', ')+'.');
+ return out.join(' ');
+}
+function rawText(p,sec){const t=QS.filter(q=>q.sec===sec).map(q=>ansText(p,q.id)).filter(Boolean).join(' ');return sec==='contribution'&&ansText(p,'q6')?[ownSentence(p),t].filter(Boolean).join(' '):t}
+const secSig=(p,sec)=>JSON.stringify([QS.filter(q=>q.sec===sec).map(q=>ansText(p,q.id)),sec==='contribution'?p.own:0]);
+function secText(p,sec){const pr=p.prose[sec];return pr&&pr.sig===secSig(p,sec)?pr.text:rawText(p,sec)}
+const secSrc=(p,sec)=>{const as=QS.filter(q=>q.sec===sec).map(q=>p.ans[q.id]).filter(a=>a&&!['skip','pre'].includes(a.st));
+ return{notes:[...new Set(as.flatMap(a=>a.src||[]))].sort((a,b)=>a-b),fromNotes:as.some(a=>a.from==='notes'),fromSam:as.some(a=>a.from==='sam'),any:as.length>0}};
+function srcLabel(p,sec){const s=secSrc(p,sec);if(!s.any)return'';
+ const pr=p.prose[sec];const tidy=pr&&pr.sig===secSig(p,sec)?' · worded by Claude':'';
+ return (s.fromNotes&&s.fromSam?'Source: your notes and your answers':s.fromNotes?'Source: your notes':s.notes.length?'Source: your answer, edited from your notes':'Source: your answer')+tidy}
+/* guard: Claude's prose may not add numbers or quotes that Sam never wrote */
+function guard(prose,p,sec){
+ if(typeof prose!=='string'||!prose.trim())return null;
+ const src=(rawText(p,sec)+' '+p.notes).toLowerCase();
+ const nums=prose.match(/\d+(?:[.,]\d+)?/g)||[];
+ if(nums.some(n=>!src.includes(n)))return null;
+ if(/[“”"]/.test(prose)&&!/[“”"]/.test(src))return null;
+ return prose.trim().slice(0,900);
+}
+function firstQ(sec){return QS.findIndex(q=>q.sec===sec)}
+function nextOpen(p,from){for(let k=1;k<=QS.length;k++){const i=(from+k)%QS.length;const s=p.ans[QS[i].id]?.st;if(!s||s==='pre')return i}return -1}
+/* ---------- coach actions ---------- */
+async function readNotes(p){
+ const kept={};for(const [id,a] of Object.entries(p.ans))if(a.from==='sam'&&a.text&&a.st!=='skip')kept[id]=a;
+ p.ans={};p.followed={};p.drafts={};p.pend=null;p.prose={};p.review=null;coachMsg='';
+ if(!noteLines(p).length){p.quality='none';p.summary=''}
+ else if(coach()){
+  busy='Reading your notes…';render();say(busy);
+  try{
+   const r=await ask(`You help a junior product designer, Sam, turn raw project notes into a portfolio case study.
+Read the NOTES (numbered lines). For each QUESTION decide if the notes answer it.
+${RULES}
+For each question return status "covered" (the notes fully answer it), "partial" (they hint at it) or "none"; text: at most 2 short sentences built only from the notes; lines: up to 3 line numbers that support it.
+Also return quality: "thin" if the notes are too short or vague to draft from, else "rich"; summary: one sentence to Sam on what the notes cover and what is missing; ownership: for stages frame, approach and build, one of "me", "shared", "team", or "" if the notes don't say.
+Return only JSON: {"quality":"rich","summary":"...","ownership":{"frame":"","approach":"","build":""},"answers":{"q1":{"status":"covered","text":"...","lines":[1]}}}
+QUESTIONS:
+${qMap()}
+NOTES:
+${numbered(p)}`);
+   p.quality=r&&r.quality==='thin'?'thin':'rich';p.summary=typeof r?.summary==='string'?r.summary.slice(0,300):'';
+   const a=(r&&r.answers)||{};
+   for(const q of QS){const x=a[q.id];if(!x||!['covered','partial'].includes(x.status)||typeof x.text!=='string'||!x.text.trim())continue;
+    const src=validLines(p,x.lines);if(!src.length)continue;
+    const cov=x.status==='covered'&&!['q6','q7'].includes(q.id);
+    p.ans[q.id]={text:x.text.trim().slice(0,600),from:'notes',src,st:cov?'ok':'pre',covered:cov}}
+   const o=(r&&r.ownership)||{};if(!Object.values(p.own).some(Boolean))for(const [k] of STAGES)if(['me','shared','team'].includes(o[k]))p.own[k]=o[k];
+  }catch(e){ruleRead(p)}
+  busy='';
+ }else ruleRead(p);
+ for(const [id,a] of Object.entries(kept))p.ans[id]=a;
+ p.banner=p.quality==='none'?'none':p.quality==='thin'?'thin':'read';
+ p.stage='interview';const n=nextOpen(p,-1);p.cur=n<0?0:n;touch();
+ for(const [sec] of SECS)if(secStatus(p,sec)==='ready')polish(p,sec);
+ render('qh');window.scrollTo(0,0);say(`Notes read. ${pctOf(p)}% complete. Question ${p.cur+1}.`);
+}
+async function polish(p,sec){
+ if(!coach()||!rawText(p,sec))return;
+ const sig=secSig(p,sec);
+ try{const r=await ask(`Rewrite this case-study section so it reads clearly to a hiring manager.
+${RULES}
+Section: ${secName(sec)}
+Sam's material:
+${rawText(p,sec)}
+Return only JSON: {"text":"1 to 3 sentences"}`,'quick');
+  const t=guard(r&&r.text,p,sec);if(t&&secSig(p,sec)===sig){p.prose[sec]={text:t,sig};save();if(view==='project'&&!busy&&P()===p&&p.stage!=='finish'&&document.activeElement?.tagName!=='TEXTAREA')render()}}
+ catch(e){coachMsg=''}
+}
+async function submit(){
+ const p=P();const q=QS[p.cur];const el=document.getElementById('ans');const txt=el?el.value.trim():'';
+ if(!txt||busy)return;
+ p.drafts[q.id]=txt;
+ let r=null;
+ if(coach()){
+  busy='The coach is reading your answer…';render();say(busy);
+  const others=QS.filter(x=>x.sec===q.sec&&x.id!==q.id).map(x=>ansText(p,x.id)).filter(Boolean).join(' ');
+  try{r=await ask(`You coach a junior product designer, Sam, through a portfolio case study, one question at a time. Be kind, specific and brief.
+${RULES}
+QUESTION (${q.id}, section ${secName(q.sec)}): ${q.q}
+SAM'S ANSWER: ${txt}
+${q.id==='q6'?`OWNERSHIP SAM MARKED: ${ownSentence(p)||'none yet'}\n`:''}OTHER ANSWERS IN THIS SECTION: ${others||'none'}
+FOLLOW-UP ALREADY ASKED FOR THIS QUESTION: ${p.followed[q.id]?'yes':'no'}
+NOTES (numbered):
+${numbered(p)||'(no notes)'}
+Choose one verdict:
+- "conflict": the answer contradicts a specific notes line (for example who decided, or whether data exists). Give that line number.
+- "unsupported": the answer states a result, metric or outcome with no source in the answer or the notes.
+- "vague": a hiring manager could not tell what happened, why, or what Sam did. Only if the follow-up was not already asked.
+- "ok": otherwise.
+followUp: one question under 25 words that would get specifics (only for vague). reason: one sentence to Sam for conflict or unsupported.
+section_text: the whole ${secName(q.sec)} section rewritten as 1 to 3 sentences using only the other answers plus this answer.
+Return only JSON: {"verdict":"ok","followUp":"","reason":"","line":null,"section_text":"..."}`)}
+  catch(e){r=null}
+  busy='';
+ }
+ const fb=ruleCheck(p,q,txt);
+ let v=r&&['ok','vague','conflict','unsupported'].includes(r.verdict)?r.verdict:fb.verdict;
+ const line=r?validLines(p,[r.line])[0]:fb.line;
+ if(v==='conflict'&&!line)v=r?'unsupported':'ok';
+ if(v==='vague'&&p.followed[q.id])v='ok';
+ const prose=r&&typeof r.section_text==='string'?r.section_text:'';
+ const reason=(r&&typeof r.reason==='string'&&r.reason.slice(0,280))||fb.reason||'';
+ if(v==='vague'){p.followed[q.id]=true;p.pend={q:q.id,kind:'vague',text:txt,followUp:((r&&typeof r.followUp==='string'&&r.followUp)||fb.followUp||'Add what exactly happened, for whom, and why.').slice(0,240),prose};touch();render('pend');say('The coach has a follow-up question.');return}
+ if(v==='conflict'){p.pend={q:q.id,kind:'conflict',text:txt,note:lineText(p,line),noteN:line,reason,prose};touch();render('pend');say('Your notes and this answer disagree.');return}
+ if(v==='unsupported'){p.pend={q:q.id,kind:'unsupported',text:txt,reason,prose};touch();render('pend');say('This claim needs evidence.');return}
+ saveAnswer(txt,'ok',{},prose);
+}
+function saveAnswer(text,st,extra,prose){
+ const p=P();const q=QS[p.cur];const prev=p.ans[q.id];
+ const from=prev&&prev.from==='notes'&&prev.text===text?'notes':'sam';
+ p.ans[q.id]={text,from,src:prev?.src||[],st,covered:!!(prev&&prev.covered&&from==='notes'),...(extra||{})};
+ delete p.drafts[q.id];p.pend=null;p.banner='';p.left=false;flashSec=q.sec;
+ const g=guard(prose,p,q.sec);
+ if(g)p.prose[q.sec]={text:g,sig:secSig(p,q.sec)};else{delete p.prose[q.sec];polish(p,q.sec)}
+ const n=nextOpen(p,p.cur);touch();
+ if(n<0){p.stage='review';render('app');window.scrollTo(0,0);runReview(p);say('Every question is answered. Opening the review.');return}
+ p.cur=n;render('qh');say(`Saved. ${pctOf(p)}% complete. Next: question ${n+1}.`);
+}
+const draftSig=p=>JSON.stringify([QS.map(q=>(p.ans[q.id]?.text||'')+'|'+(p.ans[q.id]?.st||'')),p.own]);
+function ruleReview(p){
+ const s=id=>secStatus(p,id);const L=[];const bad=x=>['empty','skipped','pre'].includes(x);
+ const ctx=s('context'),dec=s('decisions'),tr=s('tradeoffs');const pt=dec==='ready'&&tr==='ready'&&ctx==='ready';
+ L.push({lens:'Product thinking',rating:pt?'strong':bad(dec)?'missing':'needs_work',reason:pt?'The problem, the options and why one won are all there.':bad(dec)?'No confirmed key decision yet. Hiring managers look for the choice you made and why.':'The decision is there, but the problem or the trade-offs need more detail.',q:bad(dec)?'q3':tr!=='ready'?'q4':'q2'});
+ const r=s('contribution');
+ L.push({lens:'Personal contribution',rating:r==='ready'?'strong':bad(r)?'missing':'needs_work',reason:r==='ready'?'Your part and the team’s part are clearly separated.':r==='open'?'It’s not yet clear which parts were yours. Mark each stage.':bad(r)?'Your role isn’t described yet.':'Your role needs more detail.',q:'q6'});
+ const im=s('impact');const honest=/no (post-release )?data|wasn.t measured|would track|would ask/i.test(ansText(p,'q7'));
+ L.push({lens:'Impact and evidence',rating:im==='ready'?'strong':bad(im)?'missing':'needs_work',reason:im==='ready'?(honest?'You say plainly what is and isn’t known, and no numbers were added.':'Impact is described in your own words.'):im==='assume'?'An impact claim has no source. Add one or soften it.':bad(im)?'Impact isn’t covered yet. If there’s no data, saying so is fine.':'Impact needs more detail.',q:'q7'});
+ const weak=SECS.filter(([id])=>s(id)!=='ready');
+ L.push({lens:'Clarity',rating:!weak.length?'strong':'needs_work',reason:!weak.length?'Every section is filled in.':`${weak.length} section${weak.length>1?'s':''} still thin: ${weak.map(w=>w[1].toLowerCase()).join(', ')}.`,q:weak.length?QS[firstQ(weak[0][0])].id:'q1'});
+ const gaps=L.filter(l=>l.rating!=='strong').sort((a,b)=>(a.rating==='missing'?0:1)-(b.rating==='missing'?0:1)).slice(0,3).map(l=>({title:l.lens,why:l.reason,question:l.q}));
+ return{lenses:L.map(({lens,rating,reason})=>({lens,rating,reason})),gaps,claims:null,via:'rules'};
+}
+async function runReview(p){
+ p.review=null;
+ if(coach()){
+  busy='Reading your case study like a hiring manager…';render();say(busy);
+  try{
+   const draft=SECS.map(([id,n])=>`## ${n} [status: ${secStatus(p,id)}; ${srcLabel(p,id)||'no source'}; note lines: ${secSrc(p,id).notes.join(', ')||'none'}]\n${secStatus(p,id)==='pre'?'(empty)':secText(p,id)||'(empty)'}`).join('\n\n');
+   const r=await ask(`Act as a hiring manager screening junior product designer portfolios. Review this case-study draft. Judge only what is written. Do not invent facts, and do not ask Sam to add numbers they may not have.
+Lenses: Product thinking, Personal contribution, Impact and evidence, Clarity.
+For each lens give rating "strong", "needs_work" or "missing" and a one-sentence reason addressed to Sam.
+gaps: the top 3 things to fix, most important first, each with a short title, a one-sentence why, and the question id that fixes it (from the list).
+claims: for each section with text, its main claim as a short exact quote from the draft, and basis "notes" (with up to 3 note line numbers), "answer" (Sam's own word, not in the notes) or "none" (nothing supports it).
+Return only JSON: {"lenses":[{"lens":"Product thinking","rating":"strong","reason":"..."}],"gaps":[{"title":"...","why":"...","question":"q3"}],"claims":[{"section":"context","claim":"...","basis":"notes","lines":[1]}]}
+Section ids: context, decisions, tradeoffs, contribution, impact.
+QUESTION IDS:
+${qMap()}
+DRAFT:
+${draft}
+NOTES:
+${numbered(p)||'(no notes)'}`,'complex');
+   const fb=ruleReview(p);
+   const L=['Product thinking','Personal contribution','Impact and evidence','Clarity'].map(n=>{const x=(r&&Array.isArray(r.lenses)?r.lenses:[]).find(l=>l&&l.lens===n);return x&&['strong','needs_work','missing'].includes(x.rating)&&typeof x.reason==='string'?{lens:n,rating:x.rating,reason:x.reason.slice(0,280)}:fb.lenses.find(l=>l.lens===n)});
+   const G=(r&&Array.isArray(r.gaps)?r.gaps:[]).filter(g=>g&&typeof g.title==='string'&&QS.some(q=>q.id===g.question)).slice(0,3).map(g=>({title:g.title.slice(0,80),why:String(g.why||'').slice(0,280),question:g.question}));
+   const C=(r&&Array.isArray(r.claims)?r.claims:[]).filter(c=>c&&SECS.some(s=>s[0]===c.section)&&typeof c.claim==='string').map(c=>({section:c.section,claim:c.claim.slice(0,200),basis:['notes','answer','none'].includes(c.basis)?c.basis:'none',lines:validLines(p,c.lines)})).map(c=>c.basis==='notes'&&!c.lines.length?{...c,basis:'answer'}:c);
+   p.review={lenses:L,gaps:G.length?G:fb.gaps,claims:C.length?C:null,via:'claude'};
+  }catch(e){p.review=ruleReview(p)}
+  busy='';
+ }else p.review=ruleReview(p);
+ p.review.sig=draftSig(p);touch();if(P()===p)render();say('Review ready.');
+}
+/* ---------- views ---------- */
+function stepBar(cur){
+ const names=['Add notes','Interview','Review','Finish'];
+ return`<ol class="steps" aria-label="Progress">${names.map((n,i)=>{const c=i<cur?'done':i===cur?'cur':'up';return`<li class="step ${c}" ${i===cur?'aria-current="step"':''}><i aria-hidden="true">${i<cur?I.check:i+1}</i><span>${n}${i<cur?'<span class="sr"> (done)</span>':''}</span></li>`}).join('')}</ol>`;
+}
+function header(){
+ const p=P();const inProj=view!=='home'&&p;
+ const stg=inProj?{start:0,interview:1,review:2,finish:3}[p.stage]:undefined;
+ document.getElementById('top').innerHTML=`<button class="brand" data-act="home">Case Study Coach</button>
+ ${inProj?stepBar(stg):''}
+ <span class="crumb small">Sam’s workspace${inProj?` &nbsp;/&nbsp; ${esc(p.title||'Untitled project')}`:''}</span>
+ ${inProj&&p.stage!=='start'?`<button class="btn btn-s sm" data-act="exit">Save and exit</button>`:''}`;
+}
+const coachBadge=()=>coachState==='checking'?`<span class="coach off"><i></i>Connecting to Claude…</span>`:coach()?`<span class="coach"><i></i>Coach: Claude</span>`:`<span class="coach off"><i></i>Coach: built-in rules${sample?'':' (Claude isn’t available here)'}</span>`;
+const busyBox=()=>busy?`<div class="busy" role="status"><span class="spin" aria-hidden="true"></span>${esc(busy)}</div>`:'';
+const msgBox=()=>coachMsg?`<div class="tip check" role="status">${I.info}<div><b>Heads up</b><p>${esc(coachMsg)}</p></div><button class="btn btn-g sm end" data-act="clearmsg">Dismiss</button></div>`:'';
+function viewHome(){
+ if(!S.projects.length)return`<div style="min-height:60vh;display:grid;place-items:center"><div class="card stack" style="max-width:560px;padding:40px;gap:20px">
+  <div class="itile">${I.notes}</div><h1 class="h2">Turn your project notes into a case study</h1>
+  <p class="muted">Bring what you have: pasted notes, a Figma link, or just your memory. The coach asks one question at a time and builds the case study beside you. It only uses what you tell it.</p>
+  <div class="row"><button class="btn btn-p" data-act="new">Start a case study</button></div></div></div>`;
+ const resume=S.projects.map((p,i)=>[p,i]).filter(([p])=>p.stage==='interview'||p.stage==='review').sort((a,b)=>b[0].updated-a[0].updated)[0];
+ let h=`<div class="phead"><div class="stack" style="gap:8px"><p class="over">Sam’s workspace</p><h1 class="h1">Your case studies</h1><p class="muted">One question at a time, in your own words.</p></div><button class="btn btn-p" data-act="new">Start a case study</button></div>`;
+ if(resume){
+  const [p,i]=resume;const q=QS[p.cur];const last=Object.values(p.ans).filter(a=>a.from==='sam'&&a.text).pop();
+  const gaps=SECS.filter(s=>secStatus(p,s[0])!=='ready').length;
+  const when=p.updated?new Date(p.updated).toLocaleString([],{weekday:'short',hour:'2-digit',minute:'2-digit'}):'';
+  h+=`<section class="card stack" style="margin-bottom:24px;border-color:var(--primary-muted)" aria-labelledby="rs">
+   <div class="row" style="justify-content:space-between"><p class="over">Pick up where you left off</p>${tag('p','In progress')}</div>
+   <h2 class="h3" id="rs">${esc(p.title||'Untitled project')}</h2>
+   <p class="muted small">${p.stage==='review'?'In review':`Next: question ${p.cur+1} of ${QS.length}`} · ${pctOf(p)}% complete · ${gaps} gap${gaps===1?'':'s'} open${when?` · Saved ${esc(when)}`:''}</p>
+   ${last?`<p class="small">Your last answer: “${esc(snip(last.text))}”</p>`:''}
+   ${p.stage==='interview'?`<p class="small muted">Up next: ${esc(q.q)}</p>`:''}
+   <div class="meter" aria-hidden="true"><i style="width:${pctOf(p)}%"></i></div>
+   <div class="row"><button class="btn btn-p" data-act="open" data-i="${i}">Continue</button></div></section>`;
+ }
+ h+=`<h2 class="h4" style="margin:8px 0 16px">All projects</h2><div class="pcards">${S.projects.map((p,i)=>{
+  const s=p.stage;const meta=s==='start'?'Adding notes':`${readyN(p)} of 5 sections ready`;
+  const t=s==='finish'?tag('r','Finished'):s==='review'?tag('p','In review'):s==='start'?tag('n','Draft'):tag('p','In progress');
+  const fl=SECS.some(x=>secStatus(p,x[0])==='assume')?tag('a'):'';const oq=SECS.some(x=>secStatus(p,x[0])==='open')?tag('o'):'';
+  return`<button class="card pcard" data-act="open" data-i="${i}"><span class="itile">${I.notes}</span><span class="stack" style="gap:4px"><span class="h4">${esc(p.title||'Untitled project')}</span><span class="small muted">${meta}</span></span><span class="row">${t}${fl}${oq}</span></button>`}).join('')}</div>`;
+ return h;
+}
+function viewStart(){
+ const p=P();
+ const tabs=[['paste','Paste notes'],['figma','Figma link'],['none','Start from scratch']];
+ const keeps=Object.values(p.ans).some(x=>x.from==='sam');
+ let body='';
+ if(startTab==='paste')body=`<div class="field"><label class="label" for="notes">Raw project notes</label>
+  <textarea class="area" id="notes" style="min-height:220px" aria-describedby="notes-h" placeholder="Paste your notes as they are. Bullet points, half-sentences and links are fine.">${esc(p.notes)}</textarea>
+  <p class="small muted" id="notes-h">We only use what you write here. Nothing is made up.${keeps?' Your saved answers stay; only unanswered questions are filled from the notes.':''}</p></div>
+  ${DEMO?`<div class="row"><span class="label-s muted">Test samples:</span><button class="btn btn-g sm" data-act="sample" data-k="rich">Rich notes</button><button class="btn btn-g sm" data-act="sample" data-k="thin">Thin notes</button></div>`:''}
+  <div class="row"><button class="btn btn-p" data-act="read" id="readBtn" ${p.notes.trim()&&!busy?'':'disabled'}>Read my notes</button></div>`;
+ if(startTab==='figma')body=`<div class="field"><label class="label" for="fig">Figma file link</label>
+  <input class="input" id="fig" value="${esc(p.figma)}" aria-describedby="fig-h" placeholder="https://www.figma.com/design/…">
+  <p class="small muted" id="fig-h">Paste the link to the file with your project.</p></div>
+  ${figNote?`<div class="tip" role="alert">${I.info}<div><b>${figNote==='bad'?'That isn’t a Figma file link':'This test version can’t open Figma files'}</b><p>${figNote==='bad'?'It should start with https://www.figma.com/design/. Check the link, or paste your notes instead.':'Reading Figma needs access to your Figma account, which this prototype doesn’t have. To try the flow, continue with a sample project, Library hold pickup. Its notes are sample content, not your project.'}</p></div></div>`:''}
+  <div class="row"><button class="btn btn-p" data-act="readfig" ${busy?'disabled':''}>${figNote==='sample'?'Continue with the sample project':'Read the file'}</button>${figNote?`<button class="btn btn-s" data-act="tab" data-k="paste">Paste notes instead</button>`:''}</div>`;
+ if(startTab==='none')body=`<div class="tip">${I.bulb}<div><b>No notes is a fine place to start</b><p>The coach asks from memory, one question at a time. You can add notes later and it will fill in what they cover.</p></div></div>
+  <div class="row"><button class="btn btn-p" data-act="nonotes" ${busy?'disabled':''}>Start from scratch</button></div>`;
+ return`<div class="phead"><div class="stack" style="gap:8px"><p class="over">Step 1 of 4</p><h1 class="h1">Start with what you have</h1><p class="muted">The more your notes cover, the fewer questions you’ll get.</p></div>${coachBadge()}</div>
+ <div class="card stack" style="max-width:760px;gap:24px">
+  <div class="field"><label class="label" for="title">Project title</label><input class="input" id="title" value="${esc(p.title)}" aria-describedby="title-h" placeholder="e.g. Library hold pickup"><p class="small muted" id="title-h">A short, plain name. You can change it later.</p></div>
+  <div class="row" role="group" aria-label="How do you want to start?">${tabs.map(t=>`<button class="btn btn-s sm" data-act="tab" data-k="${t[0]}" aria-pressed="${startTab===t[0]}">${t[1]}</button>`).join('')}</div>
+  ${body}${busyBox()}${msgBox()}</div>`;
+}
+function srcList(p,src,max=3){
+ const list=(src||[]).slice(0,max).filter(n=>lineText(p,n));if(!list.length)return'';
+ return`<ul class="srcs">${list.map(n=>`<li><q>${esc(snip(lineText(p,n)))}</q><span class="ln">Line ${n} of your notes</span><button class="btn btn-g sm" data-act="shownote" data-n="${n}" aria-label="Show line ${n} in your notes">Show in notes</button></li>`).join('')}</ul>`;
+}
+function notesCard(){
+ const p=P();if(!p.notes)return'';
+ return`<section class="card stack" style="gap:12px" aria-labelledby="nh"><div class="row" style="justify-content:space-between"><h2 class="label" id="nh">Your notes${p.source==='figma'?' (sample project)':''}</h2><span class="row"><button class="btn btn-g sm" data-act="editnotes">Edit and re-read</button><button class="btn btn-g sm" data-act="togglenotes" aria-expanded="${showNotes}">${showNotes?'Hide notes':'Show notes'}</button></span></div>
+ ${showNotes?`<div class="notes-box" tabindex="0" role="region" aria-label="Your notes">${noteLines(p).map(l=>`<div class="note-line ${hlLine===l.n?'hl':''}" id="nl-${l.n}"><span>Line ${l.n}</span><p>${esc(l.t)}</p></div>`).join('')}</div>`:''}</section>`;
+}
+function viewInterview(){
+ const p=P();const q=QS[p.cur];const a=p.ans[q.id];const pc=pctOf(p);
+ const draft=p.drafts[q.id]??(a&&a.st!=='skip'?a.text:'');
+ const isPre=a&&a.st==='pre';const covered=a&&a.covered&&a.st==='ok'&&a.from==='notes';
+ let banner='';
+ if(p.left)banner=`<div class="tip">${I.bulb}<div><b>Welcome back</b><p>Everything you saved is here. You’re ${pc}% done and on question ${p.cur+1}. The preview shows what’s still open.</p></div><button class="btn btn-g sm end" data-act="dismiss" data-k="left">Got it</button></div>`;
+ else if(p.banner==='read'){const cov=QS.filter(x=>p.ans[x.id]?.covered).length,pre=QS.filter(x=>p.ans[x.id]?.st==='pre').length;
+  banner=`<div class="tip">${I.bulb}<div><b>I read your notes${p.source==='figma'?' (sample project)':''}</b><p>${p.summary?esc(p.summary)+' ':''}${cov?`${cov} question${cov>1?'s are':' is'} already covered, so I skipped ${cov>1?'them':'it'}. `:''}${pre?`${pre} ${pre>1?'are':'is'} pre-filled for you to confirm. `:''}You start at ${pc}%.</p></div><button class="btn btn-g sm end" data-act="dismiss" data-k="banner">Got it</button></div>`}
+ else if(p.banner==='thin')banner=`<div class="tip">${I.bulb}<div><b>Your notes are short, and that’s fine</b><p>${esc(p.summary||'I couldn’t find enough to draft from.')} I’ll ask the rest from memory.</p></div><button class="btn btn-g sm end" data-act="dismiss" data-k="banner">Got it</button></div>`;
+ else if(p.banner==='none')banner=`<div class="tip">${I.bulb}<div><b>Starting from scratch</b><p>Answer roughly; you can tidy up later. If you find notes, add them and I’ll fill in what they cover.</p></div><button class="btn btn-g sm end" data-act="dismiss" data-k="banner">Got it</button></div>`;
+ let extra='';
+ if(q.id==='q6')extra=`<fieldset style="border:0;padding:0;margin:0" class="stack"><legend class="label" style="margin-bottom:8px">Who did each stage?</legend><div class="own">${STAGES.map(([k,n])=>`<span class="small" id="st-${k}">${n}</span><div class="seg" role="group" aria-labelledby="st-${k}">${OWN.map(([v,l])=>`<button class="btn btn-s" data-act="own" data-k="${k}" data-v="${v}" aria-pressed="${p.own[k]===v}">${l}</button>`).join('')}</div>`).join('')}</div></fieldset>`;
+ if(q.id==='q7')extra=p.noData?`<div class="stack" style="gap:8px"><p class="label">Honest ways to describe impact without numbers</p><div class="row">${[['Say it wasn’t measured','No post-release data was shared with me. '],['What I observed','What I saw myself: '],['What I heard','What I heard from support or users: '],['What I’d measure next','To know if it worked, I would track ']].map(([l,t])=>`<button class="btn btn-s sm" data-act="impact" data-t="${esc(t)}">${l}</button>`).join('')}</div><p class="small muted">Each adds a sentence starter to your answer. The coach never adds numbers for you.</p></div>`
+  :`<div><button class="btn btn-g sm" data-act="nodata">I don’t have outcome data</button></div>`;
+ let pend='';const pd=p.pend;
+ if(pd&&pd.q===q.id){
+  if(pd.kind==='vague')pend=`<div class="tip" id="pend" tabindex="-1">${I.bulb}<div><b>Coach follow-up</b><p>${esc(pd.followUp)}</p><div class="row" style="margin-top:8px"><button class="btn btn-s sm" data-act="addDetail">Add detail</button><button class="btn btn-g sm" data-act="keep">Keep my answer as is</button></div></div></div>`;
+  if(pd.kind==='conflict')pend=`<div class="stack" style="gap:12px" id="pend" tabindex="-1"><div class="tip check">${I.info}<div><b>Your notes and this answer disagree</b><p>${esc(pd.reason||'')} I won’t pick one for you. Which is right?</p></div></div>
+   <div class="vs"><div><p class="over" style="margin-bottom:6px">Your notes say · line ${pd.noteN}</p><p class="small">${esc(pd.note)}</p></div><div><p class="over" style="margin-bottom:6px">You just said</p><p class="small">${esc(pd.text)}</p></div></div>
+   <div class="row"><button class="btn btn-s sm" data-act="rewrite">Rewrite my answer</button><button class="btn btn-s sm" data-act="mine">My answer is right</button><button class="btn btn-g sm" data-act="flagopen">Not sure, flag it</button></div></div>`;
+  if(pd.kind==='unsupported')pend=`<div class="stack" style="gap:12px" id="pend" tabindex="-1"><div class="tip check">${I.info}<div><b>This claim needs evidence</b><p>${esc(pd.reason||'Nothing in your answer or notes shows how you know this.')} Add the source, soften it, or keep it marked as an assumption.</p></div></div>
+   <div class="row"><button class="btn btn-s sm" data-act="addsource">Add a source</button><button class="btn btn-s sm" data-act="soften">Soften it</button><button class="btn btn-g sm" data-act="flag">Keep as an assumption</button></div></div>`;
+ }
+ const blocked=pd&&pd.q===q.id&&pd.kind!=='vague';
+ const nx=nextOpen(p,p.cur);
+ const qcard=`<section class="card stack" style="gap:20px" aria-labelledby="qh">
+  <div class="row" style="justify-content:space-between"><p class="over">${secName(q.sec)} · Question ${p.cur+1} of ${QS.length}${q.optional?' · Optional':''}</p>
+   ${isPre?tag('p','Pre-filled from your notes'):covered?tag('r','Covered by your notes'):''}</div>
+  <div class="stack" style="gap:6px"><h2 class="h3" id="qh" tabindex="-1">${esc(q.q)}</h2><p class="muted" id="qhelp">${esc(q.help)}</p></div>
+  ${isPre?`<div class="tip">${I.bulb}<div><b>I filled this in from your notes</b><p>Check it’s right and in your words, then confirm. Edit anything that’s off.</p></div></div>`:''}
+  ${covered?`<div class="tip">${I.check20}<div><b>Your notes already cover this, so it was skipped</b><p>You can still edit it. The preview updates when you save.</p></div></div>`:''}
+  ${(isPre||covered)&&a.src?.length?`<div class="stack" style="gap:8px"><p class="label">Based on</p>${srcList(p,a.src)}</div>`:''}
+  ${extra}
+  <div class="field"><label class="label" for="ans">Your answer</label>
+   <textarea class="area" id="ans" aria-describedby="qhelp ans-h" placeholder="Write it the way you’d say it to a colleague.">${esc(draft)}</textarea>
+   <p class="small muted" id="ans-h">Only your words go into the case study. Press Ctrl+Enter to save.</p></div>
+  ${pend}${busyBox()}${msgBox()}
+  <div class="row" style="justify-content:space-between"><div class="row"><button class="btn btn-p" data-act="saveAns" id="saveBtn" ${draft.trim()&&!blocked&&!busy?'':'disabled'}>${isPre&&draft===a.text?'Confirm':'Save answer'}</button><button class="btn btn-g" data-act="skip" ${busy?'disabled':''}>${q.optional?'Skip, it’s optional':'Skip for now'}</button></div>
+   ${DEMO?`<div class="row"><span class="label-s muted">Test answers:</span>${q.s.map((s,i)=>`<button class="btn btn-g sm" data-act="try" data-i="${i}">${esc(s[0])}</button>`).join('')}</div>`:''}</div>
+  <hr class="divider"><div class="stack" style="gap:4px"><p class="label">Up next</p><p class="small muted">${nx<0?'That’s every question. Review the case study when you’re ready.':esc(QS[nx].q)}</p></div></section>`;
+ let lastSec='';
+ const qlist=`<nav class="card" aria-label="All questions"><p class="label" style="margin-bottom:4px">All questions</p><ul class="qlist">${QS.map((x,i)=>{const s=p.ans[x.id]?.st;const ok=s==='ok';
+  const lab=!s?(x.optional?tag('n','Optional'):''):s==='pre'?tag('p','To confirm'):s==='skip'?tag('n','Skipped'):s==='vague'?tag('p','Needs detail'):s==='flag'?tag('a'):s==='open'?tag('o'):p.ans[x.id].covered&&p.ans[x.id].from==='notes'?tag('r','From notes'):tag('r','Done');
+  const grp=x.sec!==lastSec?`<li class="qgroup">${secName(x.sec)}</li>`:'';lastSec=x.sec;
+  return`${grp}<li><button data-act="goto" data-i="${i}" class="${i===p.cur?'on':''}" ${i===p.cur?'aria-current="true"':''}><span class="qn ${ok?'ok':''}" aria-hidden="true">${ok?'✓':i+1}</span><span>${esc(x.q)}</span><span class="st">${lab}</span></button></li>`}).join('')}</ul></nav>`;
+ return`<div class="phead"><div class="stack" style="gap:6px"><p class="over">${esc(p.title||'Untitled project')}</p><h1 class="h1">Interview</h1><p class="muted">One question at a time. Your case study builds on the right as you save.</p></div>${coachBadge()}</div>
+ <div class="grid"><div class="stack" style="gap:20px">${banner}${qcard}${qlist}${notesCard()}</div>
+ <aside class="sticky" aria-label="Live case study preview">${preview(p)}</aside></div>`;
+}
+function preview(p){
+ const pc=pctOf(p);const gaps=SECS.filter(s=>secStatus(p,s[0])!=='ready');
+ return`<div class="card stack" style="gap:16px">
+  <div class="stack" style="gap:4px"><h2 class="h3">Live preview</h2><p class="small muted">Updates every time you save an answer</p></div>
+  <div class="stack" style="gap:8px"><div class="row" style="justify-content:space-between;align-items:baseline"><span class="label" id="cl">Completeness</span><span class="pct">${pc}%</span></div>
+   <div class="meter" role="progressbar" aria-valuenow="${pc}" aria-valuemin="0" aria-valuemax="100" aria-labelledby="cl"><i style="width:${pc}%"></i></div>
+   <p class="small muted">${readyN(p)} of 5 sections ready</p></div>
+  ${gaps.length?`<div class="stack" style="gap:6px"><p class="label">Open gaps</p><ul class="gaps">${gaps.map(([id,n])=>`<li><button data-act="gotosec" data-k="${id}"><span>${n}</span><span class="small muted">${GAP[secStatus(p,id)]}</span></button></li>`).join('')}</ul></div>`:`<div class="tip">${I.check20}<div><b>Every section is ready</b><p>Review it the way a hiring manager would.</p></div></div>`}
+  <div>${SECS.map(([id,n])=>{const st=secStatus(p,id);const t=st==='pre'?'':secText(p,id);const sl=st==='pre'?'Pre-filled from your notes, waiting for your OK':srcLabel(p,id);
+   return`<div class="sec ${flashSec===id?'flash':''}"><div class="sec-h"><h3 class="h4" style="font-size:16px">${n}</h3>${stTag(st)}</div><p class="body ${t?'filled':''}">${t?esc(t):id==='impact'?'No outcome data yet':'Not started'}</p>${sl?`<p class="src">${esc(sl)}</p>`:''}</div>`}).join('')}</div>
+  <button class="btn ${pc>=60?'btn-p':'btn-s'}" data-act="review" ${busy?'disabled':''}>Review case study</button></div>`;
+}
+const RATE={strong:['r','Strong'],needs_work:['p','Needs work'],missing:['n','Missing']};
+function claimRows(p){
+ const R=p.review;
+ return SECS.map(([id,n])=>{
+  const st=secStatus(p,id);const text=st==='pre'?'':secText(p,id);
+  if(!text)return`<div class="claim"><div class="sec-h"><span class="label">${n}</span>${tag('n','Not written')}</div><p class="small muted">Nothing to check yet.</p></div>`;
+  const c=R&&R.claims?R.claims.find(x=>x.section===id):null;const s=secSrc(p,id);
+  const flagged=QS.filter(q=>q.sec===id).some(q=>p.ans[q.id]?.st==='flag');
+  const basis=flagged?'none':c?c.basis:(s.notes.length?'notes':'answer');
+  const lines=c&&c.lines.length?c.lines:s.notes;
+  const quote=c?c.claim:(text.match(/^.*?[.!?](\s|$)/)||[text])[0].trim();
+  const t=basis==='none'?tag('a'):st==='open'?tag('o'):basis==='notes'?tag('r','Backed by notes'):tag('n','Your word');
+  const body=basis==='none'?`<p class="small muted">Nothing in your notes or answers backs this. Add a source or soften it.</p>`:basis==='notes'&&lines.length?`<p class="label-s muted">Supported by</p>${srcList(p,lines)}`:`<p class="small muted">From your interview answer. Your notes don’t mention it, so it rests on your word.</p>`;
+  return`<div class="claim"><div class="sec-h"><span class="label">${n}</span>${t}</div><blockquote>“${esc(snip(quote,180))}”</blockquote>${body}</div>`}).join('');
+}
+function viewReview(){
+ const p=P();const R=p.review;const stale=R&&R.sig!==draftSig(p);
+ const gaps=R?R.gaps.filter(g=>!p.dismissed[g.title]):[];const kept=R?R.gaps.filter(g=>p.dismissed[g.title]):[];
+ return`<div class="phead"><div class="stack" style="gap:6px"><p class="over">${esc(p.title||'Untitled project')}</p><h1 class="h1">Review like a hiring manager</h1><p class="muted">Read the case study as someone deciding who to interview, then fix the top gaps.</p></div>
+  <div class="row">${coachBadge()}<button class="btn btn-s" data-act="back">Back to interview</button><button class="btn btn-p" data-act="finish">Finish and edit</button></div></div>
+ <div class="grid"><article class="card stack" style="gap:8px;padding:32px" aria-labelledby="art">
+  <p class="over">Case study preview</p><h2 class="h2" id="art" style="margin-bottom:8px">${esc(p.title||'Untitled project')}</h2>
+  ${SECS.map(([id,n])=>{const st=secStatus(p,id);const t=st==='pre'?'':secText(p,id);const sl=srcLabel(p,id);return`<section class="sec"><div class="sec-h"><h3 class="h4">${n}</h3><span class="row">${stTag(st)}<button class="btn btn-g sm" data-act="gotosec" data-k="${id}" aria-label="Edit ${n}">Edit</button></span></div><p class="body ${t?'filled':''}" style="font-size:16px">${t?esc(t):id==='impact'?'No outcome data yet':'Not written yet'}</p>${sl?`<p class="src">${esc(sl)}</p>`:''}</section>`}).join('')}
+ </article>
+ <aside class="stack" style="gap:20px" aria-label="Review">
+  ${busyBox()}${msgBox()}
+  ${R?`${stale?`<div class="tip check" role="status">${I.info}<div><b>Your case study changed since this review</b><p>Run it again to see the latest gaps.</p></div><button class="btn btn-s sm end" data-act="rereview">Run again</button></div>`:''}
+  <section class="card stack" style="gap:12px" aria-labelledby="hm"><h2 class="h3" id="hm">Hiring-manager read</h2>
+   <p class="small muted">${R.via==='claude'?'Written by Claude, reading only your case study. Treat it as a second opinion, not a verdict.':'From the built-in check, because Claude wasn’t available. It looks at structure, not your writing.'}</p>
+   <div>${R.lenses.map(l=>`<div class="lens"><span class="label">${esc(l.lens)}</span>${tag(RATE[l.rating][0],RATE[l.rating][1])}<p>${esc(l.reason)}</p></div>`).join('')}</div></section>
+  <section class="card stack" style="gap:12px" aria-labelledby="tg"><h2 class="h4" id="tg">Top 3 gaps to fix</h2>
+   ${gaps.length?`<ol class="stack" style="gap:16px;margin:0;padding-left:20px">${gaps.map(g=>{const qi=QS.findIndex(q=>q.id===g.question);return`<li><p class="label">${esc(g.title)}</p><p class="small muted">${esc(g.why)}</p><p class="small" style="margin-top:4px">Fixed by: ${esc(QS[qi].q)}</p><div class="row" style="margin-top:6px"><button class="btn btn-s sm" data-act="goto" data-i="${qi}">Fix this</button><button class="btn btn-g sm" data-act="disagree" data-k="${esc(g.title)}">I disagree, keep it</button></div></li>`}).join('')}</ol>`:`<div class="tip">${I.check20}<div><b>No open gaps</b><p>Read it once more out loud, then finish it.</p></div></div>`}
+   ${kept.length?`<p class="small muted">You chose to keep: ${kept.map(k=>esc(k.title.toLowerCase())).join(', ')}. <button class="btn btn-g sm" data-act="undismiss">Show again</button></p>`:''}</section>
+  <section class="card stack" style="gap:4px" aria-labelledby="cc"><h2 class="h4" id="cc">Claim check</h2><p class="small muted">The main claim in each section, and what backs it. Up to 3 lines from your notes per claim.</p>${claimRows(p)}</section>
+  ${notesCard()}`:''}
+ </aside></div>`;
+}
+function viewFinish(){
+ const p=P();
+ for(const [id] of SECS)if(p.final[id]==null)p.final[id]=secStatus(p,id)==='pre'?'':secText(p,id);
+ const flags=SECS.filter(([id])=>['assume','open'].includes(secStatus(p,id)));const empty=SECS.filter(([id])=>!p.final[id].trim());
+ const ready=!flags.length&&!empty.length;
+ return`<div class="phead"><div class="stack" style="gap:6px"><p class="over">${esc(p.title||'Untitled project')}</p><h1 class="h1">Your case study</h1><p class="muted">Edit anything, then copy it into your portfolio.</p></div>
+  <div class="row"><button class="btn btn-s" data-act="toreview">Back to review</button><button class="btn btn-p" data-act="copy">${copied==='ok'?'Copied':'Copy case study'}</button></div></div>
+ <div class="stack" style="max-width:860px;gap:20px">
+  <div role="status">${copied==='fail'?`<div class="tip check">${I.info}<div><b>Couldn’t copy automatically</b><p>Select the text in each section and copy it by hand.</p></div></div>`:''}</div>
+  ${ready?`<div class="tip">${I.check20}<div><b>Ready to use</b><p>Every section is written and nothing is flagged.</p></div></div>`
+  :`<div class="tip check">${I.info}<div><b>Before you publish</b><p>${flags.length?`${flags.map(f=>f[1]).join(', ')} still ${flags.length>1?'have':'has'} a flag. `:''}${empty.length?`${empty.map(f=>f[1]).join(', ')} ${empty.length>1?'are':'is'} empty. `:''}You can still copy it.</p></div></div>`}
+  <article class="card stack final" style="gap:20px;padding:32px"><h2 class="h2">${esc(p.title||'Untitled project')}</h2>
+  ${SECS.map(([id,n])=>`<div class="field"><div class="sec-h"><label class="h4" for="f-${id}">${n}</label>${stTag(secStatus(p,id))}</div><textarea class="area" id="f-${id}" data-sec="${id}">${esc(p.final[id])}</textarea>${srcLabel(p,id)?`<p class="src">${esc(srcLabel(p,id))}${p.final[id]!==secText(p,id)?' · edited by you':''}</p>`:''}</div>`).join('')}
+  </article></div>`;
+}
+function scen(){
+ const el=document.getElementById('scen');
+ if(!DEMO){el.innerHTML='';return}
+ const items=[['first','Empty first screen'],['rich','Rich notes (pre-fill and skip)'],['thin','Notes too thin'],['none','Start from scratch'],['fig','Figma link'],['resume','Leave and come back later'],['review','Review, half done'],['rules',S.rules?'Use Claude again':'Use built-in rules only']];
+ el.innerHTML=`${scenOpen?`<div class="card" role="menu"><p class="label" style="padding:4px 8px">Test scenarios</p><p class="small muted" style="padding:0 8px 6px">Only visible with #demo. Each starts a new sample project.</p>${items.map(i=>`<button class="btn btn-g sm" role="menuitem" data-act="scen" data-k="${i[0]}">${i[1]}</button>`).join('')}</div>`:''}
+ <button class="btn btn-s sm" data-act="scenmenu" aria-expanded="${scenOpen}" style="box-shadow:var(--shadow-sm)">Test scenarios</button>`;
+}
+function render(focus){
+ const p=P();if(!p)view='home';
+ header();scen();
+ const app=document.getElementById('app');
+ app.innerHTML=view==='home'?viewHome():p.stage==='start'?viewStart():p.stage==='review'?viewReview():p.stage==='finish'?viewFinish():viewInterview();
+ flashSec='';
+ if(focus){const el=document.getElementById(focus);if(el)el.focus()}
+}
+/* ---------- events ---------- */
+function touch(){const p=P();if(p)p.updated=Date.now();save()}
+function goto(i){const p=P();p.cur=i;p.pend=null;p.stage='interview';view='project';touch();render('qh');document.getElementById('qh')?.scrollIntoView({block:'center'})}
+function newProject(){const p=blank();S.projects.push(p);S.active=S.projects.length-1;startTab='paste';figNote='';view='project';touch();return p}
+async function setupScenario(k){
+ scenOpen=false;
+ if(k==='rules'){S.rules=!S.rules;save();render();return}
+ if(k==='first'){S={projects:[],active:-1,rules:S.rules};view='home';save();render();return}
+ const p=newProject();p.title='Library hold pickup';
+ if(k==='fig'){startTab='figma';p.figma='https://www.figma.com/design/ABC123/Library-hold-pickup';render();return}
+ if(k==='none'){p.source='none';await readNotes(p);return}
+ p.notes=k==='thin'?THIN:RICH;p.source='paste';
+ if(k==='resume'||k==='review'){ruleRead(p);p.stage='interview';
+  const sam=(id,i,st)=>{p.ans[id]={text:QS.find(q=>q.id===id).s[i][1],from:'sam',src:p.ans[id]?.src||[],st:st||'ok'}};
+  sam('q3',0);sam('q4',0);p.ans.q5.st='ok';
+  if(k==='review'){sam('q7',1,'flag');p.own.frame='me'}
+  p.banner='';p.cur=nextOpen(p,-1);if(p.cur<0)p.cur=0;
+  if(k==='resume'){p.left=true;view='home';touch();render();return}
+  p.stage='review';touch();render();runReview(p);return}
+ await readNotes(p);
+}
+document.addEventListener('input',e=>{
+ const p=P();if(!p)return;const id=e.target.id;
+ if(id==='ans'){p.drafts[QS[p.cur].id]=e.target.value;const b=document.getElementById('saveBtn');const pd=p.pend&&p.pend.q===QS[p.cur].id&&p.pend.kind!=='vague';if(b){b.disabled=!e.target.value.trim()||pd||!!busy;const a=p.ans[QS[p.cur].id];b.textContent=a&&a.st==='pre'&&e.target.value===a.text?'Confirm':'Save answer'}save()}
+ if(id==='notes'){p.notes=e.target.value;const b=document.getElementById('readBtn');if(b)b.disabled=!p.notes.trim()||!!busy;save()}
+ if(id==='title'){p.title=e.target.value;save()}
+ if(id==='fig'){p.figma=e.target.value;save()}
+ if(e.target.dataset.sec){p.final[e.target.dataset.sec]=e.target.value;copied='';save()}
+});
+document.addEventListener('keydown',e=>{
+ if(e.target.id==='ans'&&e.key==='Enter'&&(e.metaKey||e.ctrlKey)){e.preventDefault();submit()}
+ if(e.key==='Escape'&&scenOpen){scenOpen=false;scen()}});
+window.addEventListener('hashchange',()=>{DEMO=location.hash==='#demo';render()});
+document.addEventListener('click',e=>{
+ const b=e.target.closest('[data-act]');if(!b)return;const a=b.dataset.act;const p=P();const q=p?QS[p.cur]:null;const k=b.dataset.k;
+ switch(a){
+ case'home':view='home';render('app');break;
+ case'new':newProject();render('title');break;
+ case'open':S.active=+b.dataset.i;view='project';showNotes=false;render('app');break;
+ case'exit':p.left=p.stage==='interview';view='home';touch();render('app');window.scrollTo(0,0);break;
+ case'tab':startTab=k;figNote='';render();break;
+ case'sample':p.notes=k==='rich'?RICH:THIN;if(!p.title)p.title='Library hold pickup';touch();render();break;
+ case'read':p.source='paste';readNotes(p);break;
+ case'readfig':{const u=p.figma.trim();
+  if(!/^https:\/\/(www\.)?figma\.com\/(design|file|proto)\//.test(u)){figNote='bad';render('fig');break}
+  if(figNote!=='sample'){figNote='sample';render();break}
+  p.notes=RICH;p.source='figma';if(!p.title)p.title='Library hold pickup (sample)';figNote='';readNotes(p);break}
+ case'nonotes':p.source='none';p.notes='';readNotes(p);break;
+ case'dismiss':if(k==='left')p.left=false;else p.banner='';touch();render();break;
+ case'clearmsg':coachMsg='';render();break;
+ case'togglenotes':showNotes=!showNotes;hlLine=0;render();break;
+ case'shownote':{showNotes=true;hlLine=+b.dataset.n;render();const el=document.getElementById('nl-'+hlLine);if(el){el.setAttribute('tabindex','-1');el.scrollIntoView({block:'center',behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'});el.focus({preventScroll:true})}break}
+ case'editnotes':p.stage='start';startTab='paste';touch();render('notes');window.scrollTo(0,0);break;
+ case'try':p.drafts[q.id]=q.s[+b.dataset.i][1];p.pend=null;render('ans');break;
+ case'own':p.own[k]=b.dataset.v;touch();render();document.querySelector(`[data-act=own][data-k=${k}][data-v=${b.dataset.v}]`)?.focus();break;
+ case'nodata':p.noData=true;touch();render();break;
+ case'impact':{const el0=document.getElementById('ans');const cur=el0?el0.value:'';p.drafts[q.id]=(cur.trim()?cur.trim()+' ':'')+b.dataset.t;p.pend=null;render();const el=document.getElementById('ans');if(el){el.focus();el.setSelectionRange(el.value.length,el.value.length)}break}
+ case'saveAns':submit();break;
+ case'addDetail':p.pend=null;render('ans');break;
+ case'keep':saveAnswer(p.pend.text,'vague',{},p.pend.prose);break;
+ case'rewrite':p.pend=null;render('ans');break;
+ case'mine':saveAnswer(p.pend.text,'ok',{override:true,overN:p.pend.noteN||0},p.pend.prose);break;
+ case'flagopen':saveAnswer(p.pend.text,q.sec==='impact'?'flag':'open',{},p.pend.prose);break;
+ case'flag':saveAnswer(p.pend.text,'flag',{},'');break;
+ case'soften':p.pend=null;if(q.id==='q7')p.noData=true;touch();render('ans');break;
+ case'addsource':p.drafts[q.id]=p.pend.text+' Source: ';p.pend=null;render();{const el=document.getElementById('ans');if(el){el.focus();el.setSelectionRange(el.value.length,el.value.length)}}break;
+ case'skip':{const prev=p.ans[q.id];if(!prev||prev.st==='pre')p.ans[q.id]={...(prev||{}),text:prev?.text||'',st:'skip'};p.pend=null;const n=nextOpen(p,p.cur);touch();if(n>=0){p.cur=n;render('qh')}else{p.stage='review';render('app');runReview(p)}break}
+ case'goto':goto(+b.dataset.i);break;
+ case'gotosec':goto(firstQ(k));break;
+ case'review':p.stage='review';touch();render('app');window.scrollTo(0,0);if(!p.review||p.review.sig!==draftSig(p))runReview(p);break;
+ case'rereview':runReview(p);break;
+ case'back':p.stage='interview';touch();render('qh');break;
+ case'finish':p.stage='finish';copied='';touch();render('app');window.scrollTo(0,0);break;
+ case'toreview':p.stage='review';touch();render('app');break;
+ case'disagree':p.dismissed[k]=true;touch();render();break;
+ case'undismiss':p.dismissed={};touch();render();break;
+ case'copy':{const t=`${p.title||'Untitled project'}\n\n`+SECS.map(([id,n])=>`${n}\n${(p.final[id]||'').trim()||'(not written yet)'}`).join('\n\n');
+  try{navigator.clipboard.writeText(t).then(()=>{copied='ok';render();say('Copied to clipboard.')},()=>{copied='fail';render()})}catch(err){copied='fail';render()}break}
+ case'scenmenu':scenOpen=!scenOpen;scen();break;
+ case'scen':setupScenario(k);break;
+ }
+});
+S.projects.forEach(p=>{if(p.stage==='interview')p.left=true});
+if(S.active>=S.projects.length)S.active=S.projects.length-1;
+render();
+}
+</script>
+</body>
+</html>
